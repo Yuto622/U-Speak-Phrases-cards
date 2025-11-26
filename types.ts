@@ -15,10 +15,24 @@ export interface SkillCardData {
   category: string; // e.g., "Reaction", "Presentation", "Small Talk"
 }
 
+export interface ChatMessage {
+  id: string;
+  sender: 'user' | 'ai';
+  text: string;
+  audioBuffer?: AudioBuffer | null;
+}
+
+export interface Feedback {
+  goodPoints: string[];
+  badPoints: string[];
+  nextGoal: string;
+}
+
 export type AppState = 
   | 'INTRO' 
   | 'HOME' 
   | 'LISTENING' 
   | 'GENERATING' 
   | 'REWARD' 
-  | 'PRACTICE';
+  | 'ROLEPLAY'
+  | 'FEEDBACK';

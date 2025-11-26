@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type, Modality } from "@google/genai";
-import { Rarity, SkillCardData } from "../types";
+import { Rarity, SkillCardData, Feedback } from "../types";
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
@@ -108,6 +108,92 @@ export const generateSpeech = async (text: string): Promise<AudioBuffer | null> 
     return null;
   }
 };
+
+export const generateRoleplayScenario = async (skill: SkillCardData): Promise<{ scenario: string, firstLine: string }> => {
+  const model = "gemini-2.5-flash";
+  const systemInstruction = `
+    You are a roleplay partner simulator.
+    The user has just learned the skill: "${skill.title}" (${skill.description}).
+    Create a very short, specific scenario (1 sentence) where they need to use this skill.
+    Then, provide the FIRST LINE of dialogue that YOU (the AI character) say to the user to start the interaction.
+    
+    Output JSON.
+  `;
+
+  const response = await ai.models.generateContent({
+    model,
+    contents: "Setup roleplay.",
+    config: {
+      systemInstruction,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          scenario: { type: Type.STRING, description: "The context (e.g. 'You are explaining a delay to a client.')" },
+          firstLine: { type: Type.STRING, description: "What the AI character says to start." },
+        },
+        required: ["scenario", "firstLine"],
+      }
+    }
+  });
+
+  return JSON.parse(response.text || "{}");
+};
+
+export const generateRoleplayReply = async (history: {role: string, content: string}[], skill: SkillCardData): Promise<string> => {
+  const model = "gemini-2.5-flash";
+  const systemInstruction = `
+    You are roleplaying a character in a scenario to help the user practice the skill: "${skill.title}".
+    Keep your responses short (1-2 sentences) and natural.
+    If the user uses the skill well, acknowledge it implicitly in the flow, but stay in character.
+    Do not break character.
+  `;
+
+  const response = await ai.models.generateContent({
+    model,
+    contents: history.map(h => ({ role: h.role, parts: [{ text: h.content }] })),
+    config: { systemInstruction }
+  });
+
+  return response.text || "...";
+};
+
+export const generateRoleplayFeedback = async (history: {role: string, content: string}[], skill: SkillCardData): Promise<Feedback> => {
+  const model = "gemini-2.5-flash";
+  const systemInstruction = `
+    You are an expert communication coach.
+    Analyze the user's performance in the roleplay based on the target skill: "${skill.title}" (${skill.description}).
+    
+    Provide evaluation in JAPANESE (日本語).
+    
+    1. goodPoints: What did the user do well? (List 1-3 points)
+    2. badPoints: What could be improved? (List 1-3 points)
+    3. nextGoal: A concrete, actionable goal for next time.
+    
+    Output JSON ONLY.
+  `;
+
+  const response = await ai.models.generateContent({
+    model,
+    contents: history.map(h => ({ role: h.role, parts: [{ text: h.content }] })),
+    config: {
+      systemInstruction,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          goodPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+          badPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+          nextGoal: { type: Type.STRING },
+        },
+        required: ["goodPoints", "badPoints", "nextGoal"],
+      }
+    }
+  });
+
+  return JSON.parse(response.text || "{}");
+};
+
 
 // Helpers for Audio Decoding
 function decode(base64: string) {
