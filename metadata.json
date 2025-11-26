@@ -1,0 +1,7 @@
+{
+  "name": "Copy of U-Speak Gacha",
+  "description": "A futuristic language learning app combining 3D visuals, voice interaction, and a variable reward gacha system for acquiring communication skills.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
